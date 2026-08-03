@@ -1,0 +1,36 @@
+processing:
+  maxUploadSizeMb: 500
+  maxVideoDurationSeconds: 600
+  allowedVideoFormats:
+    - mp4
+    - mov
+    - avi
+    - mkv
+  maxConcurrentUploads: 10
+  maxConcurrentJobs: 5
+  processingTimeoutMs: 1800000
+  retryCount: 3
+  queueMaxLength: 1000
+
+providers:
+  stt: mock
+  translation: mock
+  voice: mock
+  diarization: mock
+  fallback:
+    enabled: true
+    stt: [mock, whisper, deepgram]
+    translation: [mock, openai, deepl]
+    voice: [mock, elevenlabs, azure]
+
+storage:
+  provider: local
+  localPath: ./storage
+
+queue:
+  name: video-dubbing-jobs
+  defaultJobOptions:
+    attempts: 3
+    backoff:
+      type: exponential
+      delay: 5000
