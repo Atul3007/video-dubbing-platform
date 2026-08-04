@@ -7,7 +7,7 @@ import { DubbingJobPayload } from '../../common/types';
 export const DUBBING_QUEUE = 'video-dubbing-jobs';
 
 @Processor(DUBBING_QUEUE, {
-  concurrency: 5,
+  concurrency: 2,
 })
 export class DubbingProcessor extends WorkerHost {
   private readonly logger = new Logger(DubbingProcessor.name);

@@ -19,9 +19,9 @@ providers:
   diarization: mock
   fallback:
     enabled: true
-    stt: [mock, whisper, deepgram]
-    translation: [mock, openai, deepl]
-    voice: [mock, elevenlabs, azure]
+    stt: [mock, whisper]
+    translation: [mock, libretranslate]
+    voice: [mock, edge-tts]
 
 storage:
   provider: local

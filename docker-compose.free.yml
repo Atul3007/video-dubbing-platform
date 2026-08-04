@@ -1,0 +1,28 @@
+# Optional services for free real AI stack (LibreTranslate)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.free.yml up -d
+
+services:
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: dubbing-libretranslate
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      LT_LOAD_ONLY: en,es,fr,de,hi,pt,it
+      LT_DISABLE_WEB_UI: "false"
+
+  worker:
+    depends_on:
+      libretranslate:
+        condition: service_started
+    environment:
+      LIBRETRANSLATE_URL: http://libretranslate:5000
+      TRANSFORMERS_CACHE: /app/.cache
+      WHISPER_MODEL: Xenova/whisper-tiny
+
+  api:
+    environment:
+      LIBRETRANSLATE_URL: http://libretranslate:5000
+      TRANSFORMERS_CACHE: /app/.cache
+      WHISPER_MODEL: Xenova/whisper-tiny

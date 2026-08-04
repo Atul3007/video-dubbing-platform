@@ -11,6 +11,7 @@ async function bootstrap(): Promise<void> {
   const configService = app.get(ConfigService);
   const prefix = configService.get<string>('API_PREFIX', 'api/v1');
   const port = configService.get<number>('PORT', 3000);
+  const host = configService.get<string>('HOST', '0.0.0.0');
 
   app.setGlobalPrefix(prefix);
   app.useGlobalPipes(
@@ -29,8 +30,8 @@ async function bootstrap(): Promise<void> {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('docs', app, document);
 
-  await app.listen(port);
-  logger.log(`API running on http://localhost:${port}/${prefix}`);
+  await app.listen(port, host);
+  logger.log(`API running on http://${host}:${port}/${prefix}`);
   logger.log(`Swagger docs at http://localhost:${port}/docs`);
 }
 

@@ -8,9 +8,13 @@ import {
   VoiceProvider,
 } from './interfaces';
 import { MockDiarizationProvider } from './diarization/mock-diarization.provider';
+import { FfmpegDiarizationProvider } from './diarization/ffmpeg-diarization.provider';
 import { MockSttProvider } from './speech-to-text/mock-stt.provider';
+import { WhisperSttProvider } from './speech-to-text/whisper-stt.provider';
 import { MockTranslationProvider } from './translation/mock-translation.provider';
+import { LibreTranslateProvider } from './translation/libretranslate.provider';
 import { MockVoiceProvider } from './voice/mock-voice.provider';
+import { EdgeTtsVoiceProvider } from './voice/edge-tts-voice.provider';
 import { LocalStorageProvider } from './storage/local-storage.provider';
 
 @Injectable()
@@ -20,33 +24,41 @@ export class ProviderFactoryService {
   constructor(
     private readonly config: ConfigurationService,
     private readonly mockDiarization: MockDiarizationProvider,
+    private readonly ffmpegDiarization: FfmpegDiarizationProvider,
     private readonly mockStt: MockSttProvider,
+    private readonly whisperStt: WhisperSttProvider,
     private readonly mockTranslation: MockTranslationProvider,
+    private readonly libreTranslate: LibreTranslateProvider,
     private readonly mockVoice: MockVoiceProvider,
+    private readonly edgeTtsVoice: EdgeTtsVoiceProvider,
     private readonly localStorage: LocalStorageProvider,
   ) {}
 
   getDiarizationProvider(): DiarizationProvider {
     return this.resolveProvider(this.config.diarizationProvider, {
       mock: this.mockDiarization,
+      ffmpeg: this.ffmpegDiarization,
     });
   }
 
   getSttProvider(): SpeechToTextProvider {
     return this.resolveProvider(this.config.sttProvider, {
       mock: this.mockStt,
+      whisper: this.whisperStt,
     });
   }
 
   getTranslationProvider(): TranslationProvider {
     return this.resolveProvider(this.config.translationProvider, {
       mock: this.mockTranslation,
+      libretranslate: this.libreTranslate,
     });
   }
 
   getVoiceProvider(): VoiceProvider {
     return this.resolveProvider(this.config.voiceProvider, {
       mock: this.mockVoice,
+      'edge-tts': this.edgeTtsVoice,
     });
   }
 

@@ -17,6 +17,7 @@ import {
 } from '../../providers/interfaces';
 import { JobsService } from '../jobs/jobs.service';
 import { SubtitleService } from '../../common/utils/subtitle.service';
+import { FfmpegService } from '../../common/utils/ffmpeg.service';
 import { JobStatus, ProcessingStep, SpeakerSegment } from '../../common/types';
 import { ConfigurationService } from '../../config/configuration.service';
 
@@ -27,6 +28,7 @@ export class ProcessingPipelineService {
   constructor(
     private readonly jobsService: JobsService,
     private readonly subtitleService: SubtitleService,
+    private readonly ffmpeg: FfmpegService,
     private readonly config: ConfigurationService,
     @Inject(DIARIZATION_PROVIDER) private readonly diarization: DiarizationProvider,
     @Inject(STT_PROVIDER) private readonly stt: SpeechToTextProvider,
@@ -133,16 +135,33 @@ export class ProcessingPipelineService {
 
       for (const segment of translated) {
         const text = segment.translatedText ?? segment.text;
+        if (!text?.trim()) continue;
         const outPath = path.join(voiceDir, `${segment.speakerId}_${segment.startMs}.wav`);
         await this.voice.generateSpeech(text, segment.speakerId, targetLanguage, outPath);
       }
     });
 
     await this.runStep(jobId, JobStatus.SYNCHRONIZING, ProcessingStep.SYNC, 85, async () => {
-      // Best-effort sync: merge voice segments (mock copies source video as dubbed output)
+      const job = await this.jobsService.findById(jobId);
+      const sourceVideo = path.join(workDir, 'source' + path.extname(job!.originalFilename));
       const dubbedPath = path.join(workDir, `dubbed_${targetLanguage}.mp4`);
-      const sourceVideo = path.join(workDir, 'source' + path.extname((await this.jobsService.findById(jobId))!.originalFilename));
-      fs.copyFileSync(sourceVideo, dubbedPath);
+      const combinedAudio = path.join(workDir, `combined_${targetLanguage}.wav`);
+
+      const voiceDir = path.join(workDir, 'voice', targetLanguage);
+      const audioSegments = translated
+        .filter((s) => (s.translatedText ?? s.text)?.trim())
+        .map((s) => ({
+          filePath: path.join(voiceDir, `${s.speakerId}_${s.startMs}.wav`),
+          startMs: s.startMs,
+        }))
+        .filter((s) => fs.existsSync(s.filePath));
+
+      const totalDurationMs = await this.ffmpeg.getMediaDurationMs(sourceVideo);
+      const lastSegment = translated[translated.length - 1];
+      const transcriptEndMs = lastSegment?.endMs ?? totalDurationMs;
+
+      await this.ffmpeg.mixSegmentAudios(audioSegments, Math.max(totalDurationMs, transcriptEndMs), combinedAudio);
+      await this.ffmpeg.muxVideoWithAudio(sourceVideo, combinedAudio, dubbedPath);
     });
 
     await this.runStep(jobId, JobStatus.RENDERING, ProcessingStep.RENDER, 95, async () => {
@@ -187,27 +206,7 @@ export class ProcessingPipelineService {
   }
 
   private async extractAudio(videoPath: string, audioPath: string): Promise<void> {
-    // Mock: create silent wav placeholder (replace with ffmpeg in production)
-    const sampleRate = 16000;
-    const durationSec = 15;
-    const numSamples = sampleRate * durationSec;
-    const dataSize = numSamples * 2;
-    const buffer = Buffer.alloc(44 + dataSize);
-    buffer.write('RIFF', 0);
-    buffer.writeUInt32LE(36 + dataSize, 4);
-    buffer.write('WAVE', 8);
-    buffer.write('fmt ', 12);
-    buffer.writeUInt32LE(16, 16);
-    buffer.writeUInt16LE(1, 20);
-    buffer.writeUInt16LE(1, 22);
-    buffer.writeUInt32LE(sampleRate, 24);
-    buffer.writeUInt32LE(sampleRate * 2, 28);
-    buffer.writeUInt16LE(2, 32);
-    buffer.writeUInt16LE(16, 34);
-    buffer.write('data', 36);
-    buffer.writeUInt32LE(dataSize, 40);
-    fs.writeFileSync(audioPath, buffer);
-    this.logger.debug(`Extracted audio placeholder to ${audioPath} from ${videoPath}`);
+    await this.ffmpeg.extractAudio(videoPath, audioPath);
   }
 
   private async getWorkContext(workDir: string): Promise<{ audioPath: string }> {
